@@ -1396,7 +1396,6 @@ html{scroll-behavior:smooth}
     <a href="https://t.me/zxkssen5rp" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:.5rem;margin-top:.7rem;padding:.55rem;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--muted);font-size:11px;font-weight:700;text-decoration:none;transition:all .2s" onmouseover="this.style.borderColor='rgba(200,200,200,.25)';this.style.color='var(--p2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
       💬 Поддержка — @zxkssen5rp
     </a>
-    <button class="unlock-dot" onclick="devUnlock()">·</button>
   </div>
 </div>
 
@@ -2131,13 +2130,6 @@ function showToast(msg){
 })();
 
 // ══ CODES — одноразовые через localStorage ══
-// 🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟 КЛЮЧИ ЗДЕСЬ 🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟
-const TIER_CODES={
-  base: '6295170358',
-  full: '1735290465',
-  vip:  '9402855536'
-};
-// 🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟
 const USED_KEY='rr_used_codes';
 function getUsed(){try{return JSON.parse(localStorage.getItem(USED_KEY)||'[]')}catch{return[]}}
 function markUsed(code){const u=getUsed();u.push(code);localStorage.setItem(USED_KEY,JSON.stringify(u))}
@@ -2303,7 +2295,6 @@ function tryCode(){
   },800);
 }
 document.getElementById('code-inp').addEventListener('keydown',e=>{if(e.key==='Enter')tryCode()});
-function devUnlock(){document.getElementById('gate').style.display='none';document.body.classList.remove('locked')}
 updLink();
 
 // ══ CONFETTI ══
@@ -3453,13 +3444,6 @@ function applyTierAccess(tier){
   }
 }
 
-// ── RESTORE ON RELOAD ──
-(function(){
-  var tier = localStorage.getItem('rr_tier');
-  if(tier && localStorage.getItem('rr_access')==='1'){
-    applyTierAccess(tier);
-  }
-})();
 
 // ── SGAME FIX ──
 (function(){
@@ -3576,7 +3560,7 @@ if(ri) ri.addEventListener('keydown',function(e){if(e.key==='Enter')window.tryRe
 // показываем floating кнопку только с доступом
 (function(){
   function checkFloat(){
-    var hasAccess = localStorage.getItem('rr_access')==='1';
+    var hasAccess = !!localStorage.getItem('rr_token');
     var fb = document.getElementById('float-support');
     if(fb) fb.style.display = hasAccess ? 'flex' : 'none';
   }
@@ -3700,6 +3684,56 @@ function openDiscordDM(e){
   },function(){_dcToast('Не удалось скопировать. Ник в Discord: '+DC_USERNAME);});
   return false;
 }
+</script>
+<script id="server-auth">
+(function(){
+  var TOK='rr_token';
+  function dev(){
+    var d=null;try{d=localStorage.getItem('rr_dev')}catch(e){}
+    if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Math.random()).slice(2)+Date.now();try{localStorage.setItem('rr_dev',d)}catch(e){}}
+    return d;
+  }
+  function call(payload){
+    return fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      .then(function(r){return r.json().catch(function(){return{ok:false,err:'Ошибка сервера'}})})
+      .catch(function(){return{ok:false,err:'Нет связи с сервером'}});
+  }
+  function unlock(tier,token,confetti){
+    try{localStorage.setItem(TOK,token)}catch(e){}
+    var g=document.getElementById('gate');if(g)g.style.display='none';
+    document.body.classList.remove('locked');
+    if(typeof applyTierAccess==='function')applyTierAccess(tier);
+    var pub=document.getElementById('post-unlock-btns');if(pub)pub.style.display='flex';
+    if(confetti&&typeof spawnConfetti==='function')spawnConfetti();
+  }
+  window.tryCode=function(){
+    var inp=document.getElementById('code-inp'),err=document.getElementById('code-err'),ok=document.getElementById('code-ok');
+    var val=inp.value.trim();
+    function bad(t){err.textContent='❌ '+t;err.style.display='block';setTimeout(function(){err.style.display='none'},3000)}
+    if(!val)return bad('Введи код');
+    call({code:val,dev:dev()}).then(function(r){
+      if(!r.ok)return bad(r.err||'Неверный код');
+      ok.style.display='block';
+      setTimeout(function(){unlock(r.tier,r.token,true)},800);
+    });
+  };
+  window.tryRenewCode=function(){
+    var inp=document.getElementById('renew-inp'),msg=document.getElementById('renew-msg');
+    var val=((inp&&inp.value)||'').trim();
+    msg.className='renew-code-msg';
+    if(!val){msg.className='renew-code-msg err';msg.textContent='❌ Введи код';return;}
+    call({code:val,dev:dev()}).then(function(r){
+      if(!r.ok){msg.className='renew-code-msg err';msg.textContent='❌ '+(r.err||'Неверный код');return;}
+      msg.className='renew-code-msg ok';msg.textContent='✅ Подписка обновлена ('+r.tier+')!';
+      unlock(r.tier,r.token,true);
+    });
+  };
+  var t=null;try{t=localStorage.getItem(TOK)}catch(e){}
+  if(t)call({token:t}).then(function(r){
+    if(r.ok)unlock(r.tier,t,false);
+    else if(r.bad){try{localStorage.removeItem(TOK)}catch(e){}}
+  });
+})();
 </script>
 </body>
 </html>
